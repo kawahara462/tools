@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>パスワード総当たり検証＆解析時間シミュレーター</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="attacker-body">
+  <div class="disclaimer">※教育・防御啓発用のローカルシミュレーターです。他者のサービスへの攻撃は法律で禁止されています。</div>
+
+  <div class="container">
+    <header class="top-bar">
+      <h1>⚡ パスワード強度・総当たり検証ラボ</h1>
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="attackTab">1. 総当たり攻撃の実演</button>
+        <button class="tab-btn" data-tab="calcTab">2. 解析時間シミュレーター</button>
+      </div>
+    </header>
+
+    <!-- タブ1: 実際の総当たりデモ -->
+    <section id="attackTab" class="tab-content active">
+      <div class="card">
+        <h2>ステップ1：攻撃対象（ターゲットサイト）の準備</h2>
+        <p class="sub-text">検証用の正解パスワードを指定して、ターゲット側のログイン画面を別ウィンドウで開きます。</p>
+        <div class="inline-form">
+          <input type="text" id="targetPassInput" value="1234" placeholder="例: 1234 / pass">
+          <button id="openTargetBtn" class="btn btn-secondary">ターゲット画面を開く ↗</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>ステップ2：総当たり攻撃（ブルートフォース）実行</h2>
+        <div class="controls-grid">
+          <div class="form-group">
+            <label>使用する文字セット</label>
+            <select id="charsetSelect">
+              <option value="0123456789">数字のみ (0-9 / 10種)</option>
+              <option value="abcdefghijklmnopqrstuvwxyz">英小文字のみ (a-z / 26種)</option>
+              <option value="0123456789abcdefghijklmnopqrstuvwxyz">英小文字＋数字 (36種)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>最大桁数</label>
+            <select id="maxLenSelect">
+              <option value="4" selected>4桁まで</option>
+              <option value="5">5桁まで</option>
+              <option value="6">6桁まで</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>攻撃スピード（映像見栄え調整）</label>
+            <select id="speedSelect">
+              <option value="1">低速（動きを見せる用）</option>
+              <option value="25" selected>高速（実演用）</option>
+              <option value="200">超高速（一気に突破）</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="btn-group">
+          <button id="startAttackBtn" class="btn btn-danger">▶ 総当たり攻撃を開始</button>
+          <button id="stopAttackBtn" class="btn btn-neutral" disabled>■ 停止</button>
+        </div>
+
+        <div class="terminal-box">
+          <div class="terminal-header">ATTACK CONSOLE</div>
+          <div class="terminal-display">
+            <div class="current-try" id="currentTryDisplay">READY...</div>
+            <div class="terminal-stats">
+              <span>試行回数: <strong id="atkAttempts">0</strong> 回</span>
+              <span>経過時間: <strong id="atkTime">0.00</strong> 秒</span>
+            </div>
+          </div>
+          <div id="attackLog" class="log-area">ターゲット画面を開いてから「総当たり攻撃を開始」を押してください。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- タブ2: 理論上の解析時間シミュレーター -->
+    <section id="calcTab" class="tab-content">
+      <div class="card">
+        <h2>パスワード解析時間シミュレーター</h2>
+        <p class="sub-text">文字数や文字の種類を増やすと、ハッカーの専用マシン（秒間100億回試行と仮定）で突破にどれくらいかかるか計算します。</p>
+
+        <div class="form-group">
+          <label for="simPassInput">テストしたいパスワードを入力（画面表示用・送信されません）</label>
+          <input type="text" id="simPassInput" value="123456" placeholder="ここに適当なパスワードを入力">
+        </div>
+
+        <div class="checkbox-row">
+          <label><input type="checkbox" id="chkNum" checked> 数字 (0-9)</label>
+          <label><input type="checkbox" id="chkLower"> 英小文字 (a-z)</label>
+          <label><input type="checkbox" id="chkUpper"> 英大文字 (A-Z)</label>
+          <label><input type="checkbox" id="chkSymbol"> 記号 (!@#$等)</label>
+        </div>
+
+        <div class="form-group">
+          <label>パスワードの長さ: <strong id="lenVal">6</strong> 文字</label>
+          <input type="range" id="lenSlider" min="4" max="16" value="6">
+        </div>
+
+        <div class="sim-result-card" id="simResultCard">
+          <div class="sim-label">総組み合わせ数</div>
+          <div class="sim-combinations" id="simCombinations">1,000,000 通り</div>
+          <div class="sim-label">突破にかかる推定時間（秒間100億回試行）</div>
+          <div class="sim-time" id="simCrackTime">0.0001 秒（一瞬）</div>
+          <div class="sim-verdict" id="simVerdict">危険度：極めて危険（即座に突破されます）</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // タブ切り替え
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    // --- 1. 総当たり攻撃デモ ---
+    let targetWin = null;
+    let isAttacking = false;
+    let startTime = 0;
+    let timerInterval = null;
+    let generator = null;
+    let totalSent = 0;
+
+    const openTargetBtn = document.getElementById('openTargetBtn');
+    const targetPassInput = document.getElementById('targetPassInput');
+    const startAttackBtn = document.getElementById('startAttackBtn');
+    const stopAttackBtn = document.getElementById('stopAttackBtn');
+    const currentTryDisplay = document.getElementById('currentTryDisplay');
+    const atkAttemptsEl = document.getElementById('atkAttempts');
+    const atkTimeEl = document.getElementById('atkTime');
+    const attackLog = document.getElementById('attackLog');
+
+    openTargetBtn.addEventListener('click', () => {
+      const pass = encodeURIComponent(targetPassInput.value || '1234');
+      targetWin = window.open(`target.html?pass=${pass}`, 'TargetWindow', 'width=480,height=620');
+      attackLog.textContent = `ターゲット画面を開きました（設定パス: ${targetPassInput.value || '1234'}）`;
+    });
+
+    // パスワード候補を順番に生成するジェネレータ
+    function* passwordGenerator(charset, maxLen) {
+      for (let len = 1; len <= maxLen; len++) {
+        const indices = new Array(len).fill(0);
+        while (true) {
+          yield indices.map(i => charset[i]).join('');
+          let pos = len - 1;
+          while (pos >= 0) {
+            indices[pos]++;
+            if (indices[pos] < charset.length) break;
+            indices[pos] = 0;
+            pos--;
+          }
+          if (pos < 0) break;
+        }
+      }
+    }
+
+    startAttackBtn.addEventListener('click', () => {
+      if (!targetWin || targetWin.closed) {
+        alert('先に「ターゲット画面を開く」ボタンを押して別ウィンドウを表示してください。');
+        return;
+      }
+
+      const charset = document.getElementById('charsetSelect').value;
+      const maxLen = parseInt(document.getElementById('maxLenSelect').value, 10);
+      const batchSize = parseInt(document.getElementById('speedSelect').value, 10);
+
+      targetWin.postMessage({ type: 'RESET_TARGET' }, '*');
+      generator = passwordGenerator(charset, maxLen);
+      isAttacking = true;
+      totalSent = 0;
+      startTime = performance.now();
+
+      startAttackBtn.disabled = true;
+      stopAttackBtn.disabled = false;
+      currentTryDisplay.className = 'current-try running';
+      attackLog.textContent = '総当たり攻撃を実行中...';
+
+      timerInterval = setInterval(() => {
+        if (!isAttacking) return;
+        const elapsed = ((performance.now() - startTime) / 1000).toFixed(2);
+        atkTimeEl.textContent = elapsed;
+      }, 50);
+
+      function sendBatch() {
+        if (!isAttacking) return;
+        for (let i = 0; i < batchSize; i++) {
+          const next = generator.next();
+          if (next.done) {
+            stopAttack('指定した桁数・文字種の範囲内では見つかりませんでした。');
+            return;
+          }
+          totalSent++;
+          currentTryDisplay.textContent = next.value;
+          atkAttemptsEl.textContent = totalSent.toLocaleString();
+          targetWin.postMessage({ type: 'TRY_PASSWORD', password: next.value }, '*');
+        }
+        if (isAttacking) {
+          requestAnimationFrame(sendBatch);
+        }
+      }
+
+      requestAnimationFrame(sendBatch);
+    });
+
+    stopAttackBtn.addEventListener('click', () => {
+      stopAttack('ユーザー操作により攻撃を停止しました。');
+    });
+
+    function stopAttack(msg) {
+      isAttacking = false;
+      clearInterval(timerInterval);
+      startAttackBtn.disabled = false;
+      stopAttackBtn.disabled = true;
+      attackLog.textContent = msg;
+    }
+
+    window.addEventListener('message', (event) => {
+      if (!event.data || event.data.type !== 'TRY_RESULT') return;
+      if (!isAttacking) return;
+
+      if (event.data.success) {
+        const elapsed = ((performance.now() - startTime) / 1000).toFixed(2);
+        atkTimeEl.textContent = elapsed;
+        currentTryDisplay.textContent = `CRACKED: ${event.data.password}`;
+        currentTryDisplay.className = 'current-try cracked';
+        stopAttack(`🔥 突破成功！ パスワード「${event.data.password}」を ${event.data.attempts.toLocaleString()} 回目（${elapsed}秒）で特定しました。`);
+      } else if (event.data.locked) {
+        currentTryDisplay.textContent = 'BLOCKED BY LOCK';
+        currentTryDisplay.className = 'current-try blocked';
+        stopAttack('🛡️ ターゲット側のロック機能により攻撃が遮断されました！');
+      }
+    });
+
+    // --- 2. 解析時間シミュレーター ---
+    const simPassInput = document.getElementById('simPassInput');
+    const lenSlider = document.getElementById('lenSlider');
+    const lenVal = document.getElementById('lenVal');
+    const chkNum = document.getElementById('chkNum');
+    const chkLower = document.getElementById('chkLower');
+    const chkUpper = document.getElementById('chkUpper');
+    const chkSymbol = document.getElementById('chkSymbol');
+
+    simPassInput.addEventListener('input', () => {
+      const val = simPassInput.value;
+      if (!val) return;
+      lenSlider.value = Math.min(16, Math.max(4, val.length));
+      chkNum.checked = /[0-9]/.test(val);
+      chkLower.checked = /[a-z]/.test(val);
+      chkUpper.checked = /[A-Z]/.test(val);
+      chkSymbol.checked = /[^0-9a-zA-Z]/.test(val);
+      updateSimulation();
+    });
+
+    [lenSlider, chkNum, chkLower, chkUpper, chkSymbol].forEach(el => {
+      el.addEventListener('input', updateSimulation);
+    });
+
+    function updateSimulation() {
+      const len = parseInt(lenSlider.value, 10);
+      lenVal.textContent = len;
+
+      let pool = 0;
+      if (chkNum.checked) pool += 10;
+      if (chkLower.checked) pool += 26;
+      if (chkUpper.checked) pool += 26;
+      if (chkSymbol.checked) pool += 32;
+      if (pool === 0) {
+        chkNum.checked = true;
+        pool = 10;
+      }
+
+      const combinations = Math.pow(pool, len);
+      // 秒間100億回（10^10）試行する高性能GPU環境を想定
+      const seconds = combinations / 1e10;
+
+      document.getElementById('simCombinations').textContent =
+        combinations > 1e15 ? combinations.toExponential(2) + ' 通り' : Math.round(combinations).toLocaleString() + ' 通り';
+
+      const timeStr = formatDuration(seconds);
+      const timeEl = document.getElementById('simCrackTime');
+      const verdictEl = document.getElementById('simVerdict');
+      const cardEl = document.getElementById('simResultCard');
+
+      timeEl.textContent = timeStr;
+
+      if (seconds < 60) {
+        cardEl.className = 'sim-result-card danger';
+        verdictEl.textContent = '危険度：極めて危険（数秒〜数十秒で突破されます）';
+      } else if (seconds < 86400 * 365) {
+        cardEl.className = 'sim-result-card warning';
+        verdictEl.textContent = '危険度：注意（時間をかければ突破されるレベル）';
+      } else {
+        cardEl.className = 'sim-result-card safe';
+        verdictEl.textContent = '危険度：安全（現実的な時間では突破不可能）';
+      }
+    }
+
+    function formatDuration(sec) {
+      if (sec < 0.001) return '0.001秒未満（一瞬）';
+      if (sec < 60) return `${sec.toFixed(2)} 秒`;
+      const min = sec / 60;
+      if (min < 60) return `約 ${Math.round(min)} 分`;
+      const hour = min / 60;
+      if (hour < 24) return `約 ${Math.round(hour)} 時間`;
+      const day = hour / 24;
+      if (day < 365) return `約 ${Math.round(day)} 日`;
+      const year = day / 365;
+      if (year < 10000) return `約 ${Math.round(year).toLocaleString()} 年`;
+      if (year < 1e8) return `約 ${Math.round(year / 10000).toLocaleString()} 万年`;
+      return `約 ${(year / 1e8).toExponential(1)} 億年`;
+    }
+
+    updateSimulation();
+  </script>
+</body>
+</html>
